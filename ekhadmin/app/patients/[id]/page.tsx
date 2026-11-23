@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Am14aPanel } from "@/components/Am14aForm";
 import { StaffPage } from "@/components/Shell";
 import { Heading, Tag } from "@/components/Ui";
 import { api, pretty, refStatus, todayIso, type Patient } from "@/lib/api";
@@ -39,6 +40,8 @@ function summaryRows(p: Patient): Array<[string, string]> {
     ["Эхийн нэр", p.name],
     ["Бүртгэлийн код", p.code],
     ["Регистрийн дугаар (эмчид)", String(p.registrationNumber || "")],
+    ["Нас · АМ-14А №3", String((p.am14a as { amAge?: string } | undefined)?.amAge || "")],
+    ["Эмнэлгийн код · АМ-14А", String((p.am14a as { amHospitalCode?: string } | undefined)?.amHospitalCode || "")],
     ["Холбоо барих дугаар", String(p.phone || "")],
     ["Яаралтай холбоо барих утас", String(p.emergencyPhone || "")],
     ["Төрсөн огноо", p.dob ? pretty(String(p.dob)) : ""],
@@ -160,6 +163,7 @@ export default function PatientDetailPage() {
           ["visits", "Үзлэг"],
           ["referrals", "Илгээх"],
           ["questions", "Асуулт"],
+          ["am14a", "АМ-14А"],
         ].map(([k, label]) => (
           <button key={k} className={tab === k ? "active" : ""} type="button" onClick={() => setTab(k)}>
             {label}
@@ -207,6 +211,11 @@ export default function PatientDetailPage() {
               {q.reply ? <p><b>Хариу:</b> {String(q.reply)}</p> : <span className="tag pending">Хүлээгдэж байна</span>}
             </article>
           )) : <div className="card pad">Асуулт алга.</div>}
+        </div>
+      ) : null}
+      {tab === "am14a" ? (
+        <div className="card pad">
+          <Am14aPanel patient={p} canEdit={user?.role === "clinic"} onSaved={setP} />
         </div>
       ) : null}
 

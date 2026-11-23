@@ -10,8 +10,14 @@ async function boot() {
     await sequelize.query(
       "ALTER TABLE clinics ADD COLUMN IF NOT EXISTS is_deleted SMALLINT NOT NULL DEFAULT 0"
     );
+    await sequelize.query(
+      "ALTER TABLE patients ADD COLUMN IF NOT EXISTS am14a JSONB NOT NULL DEFAULT '{}'::jsonb"
+    );
+    await sequelize.query(
+      "ALTER TABLE patients ADD COLUMN IF NOT EXISTS risk_factors JSONB NOT NULL DEFAULT '[]'::jsonb"
+    );
   } catch (err) {
-    console.warn("Could not ensure clinics.is_deleted:", err.message);
+    console.warn("Could not ensure extra columns:", err.message);
   }
   if (env.seedOnEmpty) {
     const n = await Account.count();

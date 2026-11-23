@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { StaffPage } from "@/components/Shell";
 import { Heading } from "@/components/Ui";
+import { Am14aExtraSection, Am14aLabSection, Am14aPregnancyFields } from "@/components/Am14aForm";
+import { ageFromDob, collectAm14a } from "@/lib/am14a";
 import { api, daysBetween, shiftIso, todayIso } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -81,6 +83,7 @@ export default function NewPatientPage() {
   const [exitOutcome, setExitOutcome] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [showPassConfirm, setShowPassConfirm] = useState(false);
+  const [amAge, setAmAge] = useState("");
   const born = exitOutcome === "term" || exitOutcome === "preterm";
   const ended = exitOutcome === "termination" || exitOutcome === "miscarriage";
 
@@ -101,6 +104,11 @@ export default function NewPatientPage() {
 
   function onBabyWeightBlur(e: FormEvent<HTMLInputElement>) {
     e.currentTarget.value = weightGroup(e.currentTarget.value);
+  }
+
+  function onDobChange(e: FormEvent<HTMLInputElement>) {
+    const next = ageFromDob(e.currentTarget.value);
+    if (next) setAmAge(next);
   }
 
   function onBabyWeightKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -215,7 +223,9 @@ export default function NewPatientPage() {
           appPassword,
           careExit,
           riskNote,
+          riskFactors,
           assessmentReason: [riskNote, riskLabels.join("; ")].filter(Boolean).join("\n"),
+          am14a: collectAm14a(f),
         }),
       });
       router.push(`/patients/${data.patient.code}`);
@@ -272,7 +282,24 @@ export default function NewPatientPage() {
             </div>
             <div className="field">
               <label>Төрсөн огноо</label>
-              <input name="dob" type="date" max={today} />
+              <input name="dob" type="date" max={today} onInput={onDobChange} />
+            </div>
+            <div className="field">
+              <label>Нас · АМ-14А №3</label>
+              <input
+                name="amAge"
+                type="number"
+                min={0}
+                max={99}
+                inputMode="numeric"
+                placeholder="Төрсөн огнооноос тооцно"
+                value={amAge}
+                onChange={(e) => setAmAge(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label>Эмнэлгийн код · АМ-14А</label>
+              <input name="amHospitalCode" maxLength={35} placeholder="Эмнэлгийн код (хэрэв байгаа бол)" />
             </div>
             <div className="field">
               <label>Харьяа байгууллага *</label>
@@ -391,6 +418,11 @@ export default function NewPatientPage() {
                 ))}
               </div>
             </div>
+            <div className="field wide am14-inline-heading">
+              <label>АМ-14А · Өмнөх жирэмслэлт, хяналтад орсон мэдээлэл (№7–14)</label>
+              <span className="v15-small">Өмнөх үр дүнгийн checkbox-ийг хэвээр үлдээсэн. Доорх талбарууд тоон мэдээллийг нэмж тодруулна.</span>
+            </div>
+            <Am14aPregnancyFields />
             <div className="field wide">
               <label>Өмнөх өвчний болон эх барихын түүх</label>
               <textarea name="history" placeholder="Өмнөх жирэмслэлт, суурь өвчин, харшил, хэрэглэж буй эмийн талаар эмчийн тэмдэглэл" />
@@ -537,6 +569,13 @@ export default function NewPatientPage() {
           </div>
           <div className="v18-credential-hint">Нууц үгийг дараа нь эхэд аюулгүй сувгаар хүргэнэ.</div>
         </section>
+
+        <div className="am14-section-note">
+          <b>АМ-14А · 2019 оны Жирэмсэн эмэгтэйчүүдийн бүртгэл</b>
+          <p>Маягтын шинэ болон хуучин давхардсан мэдээллийг нэг эхийн бүртгэлтэй холбов. Халдварын шинжилгээ, нийгмийн эрсдэлийн мэдээлэл нь эхийн аппд нийтлэгдэхгүй.</p>
+        </div>
+        <Am14aLabSection />
+        <Am14aExtraSection />
 
         {error ? <div className="loginerr">{error}</div> : null}
         <div className="form-actions">

@@ -21,6 +21,7 @@ const { asyncHandler, HttpError } = require("../utils/http");
 const { authRequired, roles, clinicScope, patientWhere } = require("../middleware/auth");
 const { publicPatient } = require("../utils/serialize");
 const { today, shift } = require("../utils/dates");
+const { sanitizeAm14a, sanitizeRiskFactors } = require("../utils/am14a");
 
 const router = Router();
 router.use(authRequired);
@@ -67,7 +68,7 @@ router.get(
     const filtered = q
       ? patients.filter((p) => [p.name, p.code, p.registrationNumber, p.phone, p.appPhone].join(" ").toLowerCase().includes(q))
       : patients;
-    res.json({ patients: filtered.map((p) => publicPatient(p)) });
+    res.json({ patients: filtered.map((p) => publicPatient(p, { forMom: req.user.role === "mom" })) });
   })
 );
 
@@ -154,6 +155,8 @@ router.post(
       clinicId: req.user.clinicId,
       districtId: req.user.districtId,
       careExit,
+      am14a: sanitizeAm14a(b.am14a, req.user.name),
+      riskFactors: sanitizeRiskFactors(b.riskFactors),
       registeredAt: today(),
     });
 
@@ -190,7 +193,7 @@ router.get(
   "/:id",
   asyncHandler(async (req, res) => {
     const patient = await loadPatient(req);
-    res.json({ patient: publicPatient(patient) });
+    res.json({ patient: publicPatient(patient, { forMom: req.user.role === "mom" }) });
   })
 );
 
@@ -239,12 +242,23 @@ router.patch(
           await r.save();
         }
       }
+      if (req.user.role === "clinic" && b.am14a !== undefined) {
+        patient.am14a = sanitizeAm14a(b.am14a, req.user.name);
+      }
+      if (req.user.role === "clinic" && b.riskFactors !== undefined) {
+        patient.riskFactors = sanitizeRiskFactors(b.riskFactors);
+      }
     }
     void allowedMom;
     await patient.save();
-    await writeAudit(req.user.name, "Эхийн мэдээлэл шинэчлэгдэв", patient.id);
+    const am14aUpdated = req.user.role === "clinic" && b.am14a !== undefined;
+    await writeAudit(
+      req.user.name,
+      am14aUpdated ? "АМ-14А бүртгэлийн нэмэлт мэдээлэл шинэчлэв" : "Эхийн мэдээлэл шинэчлэгдэв",
+      patient.id
+    );
     const updated = await Patient.findByPk(patient.id, { include: DETAIL_INCLUDE });
-    res.json({ patient: publicPatient(updated) });
+    res.json({ patient: publicPatient(updated, { forMom: req.user.role === "mom" }) });
   })
 );
 

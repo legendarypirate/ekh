@@ -56,6 +56,8 @@ const Patient = sequelize.define("Patient", {
   districtId: { type: DataTypes.STRING(16), allowNull: false, defaultValue: "SBD" },
   careExit: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
   protocolTasks: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+  am14a: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+  riskFactors: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   registeredAt: { type: DataTypes.DATEONLY },
 });
 

@@ -1,10 +1,10 @@
 const { Router } = require("express");
 const bcrypt = require("bcryptjs");
 const { Op } = require("sequelize");
-const { Clinic, Account, Patient, AuditLog, writeAudit } = require("../models");
+const { Clinic, Account, Patient, Visit, Referral, AuditLog, writeAudit } = require("../models");
 const { asyncHandler, HttpError } = require("../utils/http");
-const { authRequired, roles } = require("../middleware/auth");
-const { publicAccount } = require("../utils/serialize");
+const { authRequired, roles, patientWhere } = require("../middleware/auth");
+const { publicAccount, publicPatient } = require("../utils/serialize");
 
 const router = Router();
 router.use(authRequired);
@@ -168,6 +168,57 @@ router.patch(
     await account.save();
     const clinics = account.role === "district" ? await account.getAssignedClinics({ where: { isDeleted: 0 } }) : [];
     res.json({ account: publicAccount(account, clinics.map((c) => c.id)) });
+  })
+);
+
+router.get(
+  "/report",
+  roles("clinic", "district"),
+  asyncHandler(async (req, res) => {
+    const where = patientWhere(req.user);
+    const patients = await Patient.findAll({
+      where,
+      include: [
+        { model: Clinic, as: "clinic" },
+        { model: Visit, as: "visits" },
+        { model: Referral, as: "referrals" },
+      ],
+      order: [
+        ["registeredAt", "ASC"],
+        ["code", "ASC"],
+      ],
+    });
+    const pending = patients.reduce(
+      (n, p) => n + (p.referrals || []).filter((r) => r.status === "pending").length,
+      0
+    );
+    const completed = patients.reduce(
+      (n, p) => n + (p.referrals || []).filter((r) => r.status === "completed").length,
+      0
+    );
+    const districtVisits = patients.reduce(
+      (n, p) => n + (p.visits || []).filter((v) => v.provider === "district").length,
+      0
+    );
+    const ids = patients.map((p) => p.id);
+    const logs = ids.length
+      ? await AuditLog.findAll({
+          where: { patientId: { [Op.in]: ids } },
+          order: [["at", "DESC"]],
+          limit: 40,
+        })
+      : [];
+    res.json({
+      totals: {
+        patients: patients.length,
+        pending,
+        completed,
+        districtVisits,
+      },
+      logs,
+      patients: patients.map((p) => publicPatient(p)),
+      scopeLabel: req.user.role === "clinic" ? req.user.clinic || req.user.name : req.user.name,
+    });
   })
 );
 
