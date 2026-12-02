@@ -301,6 +301,29 @@ a.primary,a.ghost,a.subtle{text-decoration:none}
 .sa-button.danger:hover{background:#c04354}
 .sa-button.danger:disabled,.sa-icon-btn:disabled{opacity:.6;cursor:not-allowed}
 .sa-delete-note{margin:0 0 18px;color:#52627b;font-size:13px}
+.sa-table tbody tr:hover{background:#f7fbf9}
+.sa-table-dense th{padding:8px 12px}
+.sa-table-dense td{padding:6px 12px;vertical-align:middle}
+.sa-table-dense th:last-child,.sa-table-dense td:last-child{text-align:right}
+.sa-table-dense .sa-status{padding:3px 8px}
+.sa-table-dense .sa-small{min-height:28px;padding:3px 9px}
+.sa-table-dense .sa-icon-btn{width:28px;height:28px;border-radius:8px}
+.sa-table-dense .sa-icon-btn svg{width:15px;height:15px}
+.sa-table-dense .sa-inline{align-items:center;justify-content:flex-end}
+.sa-head-meta{border:1px solid #dceee6;background:#f3faf7;color:#1b7d6c;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:800;white-space:nowrap}
+.sa-account{display:flex;align-items:center;gap:10px;min-width:0}
+.sa-account-avatar{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:850;font-size:12px;flex:0 0 30px}
+.sa-account-avatar.clinic{background:#e8f7f1;color:#1a8a75}
+.sa-account-avatar.district{background:#eaf2ff;color:#4d73b8}
+.sa-account-avatar.superadmin{background:#fff3e4;color:#b07a2e}
+.sa-account strong{display:block;font-size:12px;line-height:1.25}
+.sa-account small{display:block;margin-top:2px}
+.sa-table-dense code{padding:1px 6px;font-size:10px}
+.sa-role{display:inline-flex;align-items:center;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:820;white-space:nowrap}
+.sa-role.clinic{background:#eaf7f1;color:#1c8a76}
+.sa-role.district{background:#eaf1ff;color:#4a70b5}
+.sa-role.superadmin{background:#fff4e5;color:#a8742c}
+.sa-protected{font-size:10px;color:#93a3b3;font-weight:750;white-space:nowrap}
 
 /* AM-14A V31 form cards */
 .formgrid.triple>.am14-grid{grid-column:1/-1}

@@ -6,6 +6,10 @@ function notFound(_req, _res, next) {
 
 function errorHandler(err, _req, res, _next) {
   if (err.name === "SequelizeUniqueConstraintError") {
+    const field = err.errors?.[0]?.path;
+    if (field === "username") {
+      return res.status(409).json({ error: "Энэ нэвтрэх нэр ашиглагдаж байна." });
+    }
     return res.status(409).json({ error: "Энэ мэдээлэл аль хэдийн бүртгэлтэй байна." });
   }
   if (err.name === "SequelizeValidationError") {

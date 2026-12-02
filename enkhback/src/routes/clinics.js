@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const bcrypt = require("bcryptjs");
 const { Op } = require("sequelize");
-const { Clinic, Account, Patient, Visit, Referral, AuditLog, writeAudit } = require("../models");
+const { sequelize, Clinic, Account, Patient, Visit, Referral, AuditLog, writeAudit } = require("../models");
 const { asyncHandler, HttpError } = require("../utils/http");
 const { authRequired, roles, patientWhere } = require("../middleware/auth");
 const { publicAccount, publicPatient } = require("../utils/serialize");
@@ -128,21 +128,34 @@ router.post(
     const username = String(req.body.username || "").trim().toLowerCase();
     const name = String(req.body.name || "").trim();
     const password = String(req.body.password || "");
-    const districtId = String(req.body.districtId || "").trim();
+    const districtId = String(req.body.districtId || "").trim().toUpperCase();
     const clinicIds = [...new Set((req.body.clinicIds || []).map(String))];
     if (!username || !name || !districtId) throw new HttpError(400, "Мэдээллээ бүрэн оруулна уу.");
     if (password.length < 8) throw new HttpError(400, "Нууц үг 8-аас доошгүй тэмдэгттэй.");
     if (!clinicIds.length) throw new HttpError(400, "Энэ эмчид хамгийн багадаа нэг хороо онооно уу.");
-    const account = await Account.create({
-      username,
-      role: "district",
-      name,
-      passwordHash: await bcrypt.hash(password, 10),
-      districtId,
-      active: true,
+    const taken = await Account.findOne({ where: { username } });
+    if (taken) throw new HttpError(409, "Энэ нэвтрэх нэр ашиглагдаж байна.");
+    const clinics = await Clinic.findAll({
+      where: { id: { [Op.in]: clinicIds }, districtId, active: true, isDeleted: 0 },
     });
-    const clinics = await Clinic.findAll({ where: { id: { [Op.in]: clinicIds }, districtId, active: true, isDeleted: 0 } });
-    await account.setAssignedClinics(clinics);
+    if (!clinics.length || clinics.length !== clinicIds.length) {
+      throw new HttpError(400, "Сонгосон хороо энэ дүүрэгт олдсонгүй эсвэл идэвхгүй байна.");
+    }
+    const account = await sequelize.transaction(async (t) => {
+      const created = await Account.create(
+        {
+          username,
+          role: "district",
+          name,
+          passwordHash: await bcrypt.hash(password, 10),
+          districtId,
+          active: true,
+        },
+        { transaction: t }
+      );
+      await created.setAssignedClinics(clinics, { transaction: t });
+      return created;
+    });
     res.status(201).json({ account: publicAccount(account, clinics.map((c) => c.id)) });
   })
 );
@@ -168,6 +181,26 @@ router.patch(
     await account.save();
     const clinics = account.role === "district" ? await account.getAssignedClinics({ where: { isDeleted: 0 } }) : [];
     res.json({ account: publicAccount(account, clinics.map((c) => c.id)) });
+  })
+);
+
+router.delete(
+  "/accounts/:id",
+  roles("superadmin"),
+  asyncHandler(async (req, res) => {
+    const account = await Account.findByPk(req.params.id);
+    if (!account) throw new HttpError(404, "Эрх олдсонгүй.");
+    if (account.role === "superadmin" || account.name === "Системийн ерөнхий админ") {
+      throw new HttpError(403, "Системийн ерөнхий админыг устгах боломжгүй.");
+    }
+    if (String(account.id) === String(req.user.id)) {
+      throw new HttpError(403, "Өөрийн эрхийг устгах боломжгүй.");
+    }
+    await account.setAssignedClinics([]);
+    const label = `${account.name} (${account.username})`;
+    await account.destroy();
+    await writeAudit(req.user.name || req.user.username || "Super Admin", `${label} нэвтрэх эрхийг устгав`, null);
+    res.json({ ok: true });
   })
 );
 
